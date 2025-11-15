@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: nginx
+spec:
+  replicas: {{ .Values.nginx.replicas }}
+  selector:
+    matchLabels:
+      app: nginx
+  template:
+    metadata:
+      labels:
+        app: nginx
+    spec:
+      containers:
+      - name: nginx
+        image: "{{ .Values.nginx.image.repository }}:{{ .Values.nginx.image.tag }}"
+        imagePullPolicy: {{ .Values.nginx.image.pullPolicy }}
+        ports:
+        - containerPort: 80
+          name: http
+        resources:
+          requests:
+            memory: "{{ .Values.resources.nginx.requests.memory }}"
+            cpu: "{{ .Values.resources.nginx.requests.cpu }}"
+          limits:
+            memory: "{{ .Values.resources.nginx.limits.memory }}"
+            cpu: "{{ .Values.resources.nginx.limits.cpu }}"
+        livenessProbe:
+          httpGet:
+            path: /nginx_status
+            port: 80
+          initialDelaySeconds: 10
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /nginx_status
+            port: 80
+          initialDelaySeconds: 5
+          periodSeconds: 5

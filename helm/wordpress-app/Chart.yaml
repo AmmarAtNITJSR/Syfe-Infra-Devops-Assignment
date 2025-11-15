@@ -1,0 +1,17 @@
+apiVersion: v2
+name: wordpress-app
+description: A Helm chart for deploying WordPress with MySQL and Nginx (OpenResty) on Kubernetes
+type: application
+version: 1.0.0
+appVersion: "6.4.3"
+maintainers:
+  - name: Infrastructure Team
+    email: infra@example.com
+keywords:
+  - wordpress
+  - mysql
+  - nginx
+  - kubernetes
+home: https://github.com/example/syfe-infra-intern-project
+sources:
+  - https://github.com/example/syfe-infra-intern-project

@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wordpress
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: wordpress
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: wordpress
+  template:
+    metadata:
+      labels:
+        app: wordpress
+    spec:
+      containers:
+      - name: wordpress
+        image: "{{ .Values.wordpress.image.repository }}:{{ .Values.wordpress.image.tag }}"
+        imagePullPolicy: {{ .Values.wordpress.image.pullPolicy }}
+        ports:
+        - containerPort: 80
+          name: http
+        env:
+        - name: WORDPRESS_DB_HOST
+          value: "mysql-service:3306"
+        - name: WORDPRESS_DB_NAME
+          value: "{{ .Values.mysql.config.database }}"
+        - name: WORDPRESS_DB_USER
+          value: "{{ .Values.mysql.config.user }}"
+        - name: WORDPRESS_DB_PASSWORD
+          value: "{{ .Values.mysql.config.password }}"
+        - name: WORDPRESS_TABLE_PREFIX
+          value: "wp_"
+        resources:
+          requests:
+            memory: "{{ .Values.resources.wordpress.requests.memory }}"
+            cpu: "{{ .Values.resources.wordpress.requests.cpu }}"
+          limits:
+            memory: "{{ .Values.resources.wordpress.limits.memory }}"
+            cpu: "{{ .Values.resources.wordpress.limits.cpu }}"
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 80
+          initialDelaySeconds: {{ .Values.probes.wordpress.livenessProbe.initialDelaySeconds }}
+          periodSeconds: {{ .Values.probes.wordpress.livenessProbe.periodSeconds }}
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 80
+          initialDelaySeconds: {{ .Values.probes.wordpress.readinessProbe.initialDelaySeconds }}
+          periodSeconds: {{ .Values.probes.wordpress.readinessProbe.periodSeconds }}
+        volumeMounts:
+        - name: wordpress-storage
+          mountPath: /var/www/html
+      volumes:
+      - name: wordpress-storage
+        persistentVolumeClaim:
+          claimName: wordpress-pvc

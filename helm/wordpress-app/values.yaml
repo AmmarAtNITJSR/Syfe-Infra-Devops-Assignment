@@ -1,0 +1,136 @@
+# WordPress Helm Chart Values
+
+# Namespace where the application will be deployed
+namespace: wordpress
+
+# Replica count for WordPress deployment
+replicaCount: 2
+
+# WordPress image configuration
+wordpress:
+  image:
+    repository: wordpress
+    tag: "6.4.3-php8.2-apache"
+    pullPolicy: IfNotPresent
+  
+  # WordPress configuration
+  config:
+    title: "My WordPress Site"
+    username: "admin"
+    password: "changeme123"
+    email: "admin@example.com"
+    url: "http://localhost"
+
+# MySQL configuration
+mysql:
+  image:
+    repository: mysql
+    tag: "8.0"
+    pullPolicy: IfNotPresent
+  
+  config:
+    rootPassword: "rootpassword123"
+    database: "wordpress"
+    user: "wordpress"
+    password: "wordpresspass123"
+
+# Nginx (OpenResty) configuration
+nginx:
+  image:
+    repository: openresty-wordpress
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  
+  replicas: 1
+
+# PersistentVolume configuration
+persistentVolume:
+  # Storage class for dynamic provisioning
+  storageClass: "standard"
+  
+  # WordPress data volume
+  wordpress:
+    size: "10Gi"
+    accessMode: "ReadWriteMany"
+  
+  # MySQL data volume
+  mysql:
+    size: "20Gi"
+    accessMode: "ReadWriteOnce"
+
+# Service configuration
+service:
+  nginx:
+    type: LoadBalancer
+    port: 80
+    targetPort: 80
+  
+  wordpress:
+    type: ClusterIP
+    port: 80
+    targetPort: 80
+  
+  mysql:
+    type: ClusterIP
+    port: 3306
+    targetPort: 3306
+
+# Resource limits and requests
+resources:
+  wordpress:
+    requests:
+      memory: "256Mi"
+      cpu: "250m"
+    limits:
+      memory: "512Mi"
+      cpu: "500m"
+  
+  mysql:
+    requests:
+      memory: "512Mi"
+      cpu: "250m"
+    limits:
+      memory: "1Gi"
+      cpu: "500m"
+  
+  nginx:
+    requests:
+      memory: "128Mi"
+      cpu: "100m"
+    limits:
+      memory: "256Mi"
+      cpu: "200m"
+
+# Probes configuration
+probes:
+  wordpress:
+    livenessProbe:
+      httpGet:
+        path: /
+        port: 80
+      initialDelaySeconds: 30
+      periodSeconds: 10
+    readinessProbe:
+      httpGet:
+        path: /
+        port: 80
+      initialDelaySeconds: 5
+      periodSeconds: 5
+  
+  mysql:
+    livenessProbe:
+      exec:
+        command:
+          - /bin/sh
+          - -c
+          - mysqladmin ping -u root -p$MYSQL_ROOT_PASSWORD
+      initialDelaySeconds: 30
+      periodSeconds: 10
+    readinessProbe:
+      exec:
+        command:
+          - /bin/sh
+          - -c
+          - mysqladmin ping -u root -p$MYSQL_ROOT_PASSWORD
+      initialDelaySeconds: 5
+      periodSeconds: 5

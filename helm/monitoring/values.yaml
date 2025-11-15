@@ -1,0 +1,96 @@
+# Monitoring Helm Chart Values
+
+# Configuration for the kube-prometheus-stack dependency
+prometheus-grafana:
+  # General settings
+  fullnameOverride: prometheus-grafana
+  
+  # Prometheus configuration
+  prometheus:
+    prometheusSpec:
+      # Scrape configuration to monitor the Nginx service
+      additionalScrapeConfigs:
+        - job_name: 'nginx-exporter'
+          kubernetes_sd_configs:
+            - role: endpoints
+              namespaces:
+                names: ["wordpress"] # Assuming the wordpress app is in the 'wordpress' namespace
+          relabel_configs:
+            # Only target the Nginx service endpoints
+            - source_labels: [__meta_kubernetes_service_name]
+              regex: nginx-service
+              action: keep
+            # Only target the port named 'http' (or the port where /nginx_status is exposed)
+            - source_labels: [__meta_kubernetes_endpoint_port_name]
+              regex: http
+              action: keep
+            # Rewrite the target to the /nginx_status path
+            - source_labels: [__address__]
+              regex: (.+):(\d+)
+              target_label: __address__
+              replacement: $1:80
+            - target_label: __metrics_path__
+              replacement: /nginx_status
+          metric_relabel_configs:
+            # Keep only the metrics we are interested in for Nginx
+            - source_labels: [__name__]
+              regex: nginx_connections_(active|reading|waiting|writing)
+              action: keep
+            - source_labels: [__name__]
+              regex: nginx_up
+              action: keep
+            # Note: For Total Request Count and 5xx requests, a dedicated Nginx exporter (like the official one)
+            # or a custom OpenResty Lua module would be needed to expose these as Prometheus metrics.
+            # The stub_status module only provides basic connection metrics.
+            # For this solution, we assume the user will integrate a proper exporter or use a service mesh.
+            # The current configuration is set up to scrape the basic stub_status endpoint.
+
+      # ServiceMonitor for Pod CPU utilization (default in kube-prometheus-stack)
+      # The stack automatically sets up ServiceMonitors for the Kubernetes control plane and nodes.
+      # For application pods, a ServiceMonitor targeting the `wordpress` deployment would be ideal.
+      # We will add a placeholder for a custom ServiceMonitor.
+
+  # Grafana configuration
+  grafana:
+    enabled: true
+    adminPassword: "prom-grafana-admin"
+    service:
+      type: LoadBalancer
+    
+    # Example dashboard for Nginx monitoring
+    dashboards:
+      default:
+        nginx-stub-status:
+          # A simple dashboard for Nginx stub status metrics
+          # This is a placeholder and would require a proper dashboard JSON
+          # to be mounted or provisioned.
+          # For simplicity, we rely on the default dashboards provided by the stack.
+          # The user can import a custom dashboard later.
+          enabled: false
+
+  # Alertmanager configuration
+  alertmanager:
+    enabled: true
+    # Default configuration is sufficient for a basic setup.
+    # Custom alerts would be defined in PrometheusRule objects.
+
+# Custom ServiceMonitor for Pod CPU utilization (via cAdvisor/kubelet)
+# This is typically handled by the default stack configuration, but we can add a specific one
+# to ensure the application pods are monitored.
+# This requires the pods to expose a metrics endpoint, which is not the case for standard WordPress.
+# We will rely on the default kube-prometheus-stack's ability to monitor Kubelet/cAdvisor metrics.
+# For a production setup, a sidecar exporter (like `kube-state-metrics` which is included) is used.
+
+# Custom PrometheusRule for alerting on 5xx errors (requires a proper Nginx exporter)
+# We will include a placeholder rule.
+prometheusRule:
+  enabled: true
+  rules:
+    - alert: HighNginx5xxErrors
+      expr: sum(rate(nginx_http_requests_total{status=~"5.."}[5m])) by (instance) / sum(rate(nginx_http_requests_total[5m])) by (instance) > 0.05
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: High rate of 5xx errors on Nginx
+        description: The rate of 5xx errors is above 5% for the Nginx service.
